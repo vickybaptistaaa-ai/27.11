@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>WOMI · Mesa ¿Quién es más probable?</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700;800&display=swap">
+<style>
+:root{
+  --bg:#2F2D2E; --panel:#3A3839; --disc:#1C1B1C; --ink:#F7F4EF; --muted:#C9C3BD; --line:#504C4D;
+  --accent:#06D6A0; --pop:#FFBE0B; --dark:#2F2D2E;
+  --display:'Bricolage Grotesque','Trebuchet MS',sans-serif;
+  --body:'Figtree',system-ui,-apple-system,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);-webkit-tap-highlight-color:transparent;overflow:hidden}
+#app{height:100%;box-sizing:border-box;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;align-items:center;justify-content:center}
+button{font-family:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--pop);outline-offset:2px}
+#stage{position:relative;flex:none}
+#disc{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:var(--disc);overflow:hidden;box-shadow:0 0 0 2px #454142,0 0 0 10px #242223,0 20px 60px rgba(0,0,0,.45);cursor:default}
+#disc.tappable{cursor:pointer}
+#ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#seats{position:absolute;inset:0;pointer-events:none}
+.seat{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px}
+.seat .bub{width:calc(var(--R)*.13);height:calc(var(--R)*.13);border-radius:50%;display:grid;place-items:center;font-weight:800;font-family:var(--display);font-size:calc(var(--R)*.058);color:var(--dark);transition:transform .3s,box-shadow .3s}
+.seat.reader .bub{box-shadow:0 0 0 3px var(--disc),0 0 0 6px currentColor}
+.seat.win .bub{transform:scale(1.35);box-shadow:0 0 0 4px var(--disc),0 0 0 8px currentColor}
+.seat.off .bub{background:transparent!important;border:2px dashed #4A4647;color:#5E595A}
+.seat .tag{font-size:calc(var(--R)*.042);font-weight:800;color:var(--ink);white-space:nowrap}
+.seat .cnt{position:absolute;top:-6px;right:-10px;min-width:calc(var(--R)*.07);height:calc(var(--R)*.07);border-radius:99px;background:var(--ink);color:var(--dark);font-size:calc(var(--R)*.042);font-weight:800;display:grid;place-items:center;padding:0 4px}
+#rotor{position:absolute;inset:0;transition:transform .9s cubic-bezier(.5,0,.2,1);display:flex;align-items:center;justify-content:center}
+#content{width:calc(var(--R)*1.18);max-width:100%;display:flex;flex-direction:column;align-items:center;text-align:center;gap:calc(var(--R)*.04)}
+#notice{position:absolute;left:50%;top:16%;transform:translate(-50%,-8px);background:var(--pop);color:var(--dark);font-weight:800;font-size:calc(var(--R)*.045);padding:calc(var(--R)*.02) calc(var(--R)*.05);border-radius:99px;opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;white-space:nowrap;z-index:3}
+#notice.show{opacity:1;transform:translate(-50%,0)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:calc(var(--R)*.02) calc(var(--R)*.05);border-radius:99px;font-weight:800;font-size:calc(var(--R)*.05);color:var(--dark)}
+.pill svg{width:calc(var(--R)*.06);height:calc(var(--R)*.06)}
+.qn{font-size:calc(var(--R)*.045);color:var(--muted);font-weight:700}
+.qtext{font-family:var(--display);font-weight:600;font-size:calc(var(--R)*.105);line-height:1.12;text-wrap:balance}
+.sub{font-size:calc(var(--R)*.052);color:var(--muted);line-height:1.35}
+.sub b{color:var(--ink)}
+.hint{font-size:calc(var(--R)*.042);color:#8F8986}
+.big{font-family:var(--display);font-weight:800;font-size:calc(var(--R)*.16);line-height:1.02;text-wrap:balance}
+.huge{font-family:var(--display);font-weight:800;font-size:calc(var(--R)*.3);line-height:1}
+.opts2{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--R)*.04);width:100%}
+.opts2 div{border:2px solid var(--line);border-radius:calc(var(--R)*.05);padding:calc(var(--R)*.035);font-size:calc(var(--R)*.046);color:var(--muted);line-height:1.3}
+.opts2 b{display:block;color:var(--ink);font-size:calc(var(--R)*.058);margin-bottom:4px}
+.votedots{display:flex;gap:6px;justify-content:center}
+.votedots i{width:calc(var(--R)*.03);height:calc(var(--R)*.03);border-radius:50%;background:#4A4647}
+.votedots i.on{background:var(--accent)}
+.halves{position:absolute;inset:0;display:flex;flex-direction:column}
+.half{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:calc(var(--R)*.3);text-align:center}
+.half.top{transform:rotate(180deg)}
+.half .w{width:calc(var(--R)*1.12);display:flex;flex-direction:column;gap:calc(var(--R)*.025)}
+.ttl{font-family:var(--display);font-weight:800;font-size:calc(var(--R)*.095);line-height:1.08;text-wrap:balance}
+.lines{display:flex;flex-direction:column;gap:calc(var(--R)*.018);font-size:calc(var(--R)*.044);line-height:1.3;color:var(--ink)}
+.eb{font-size:calc(var(--R)*.04);font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.inbtn{font-size:calc(var(--R)*.055);font-weight:800;padding:calc(var(--R)*.03) calc(var(--R)*.07);border-radius:99px;border:0;cursor:pointer}
+.prenda{border:2px solid var(--pop);border-radius:calc(var(--R)*.06);padding:calc(var(--R)*.05);display:flex;flex-direction:column;gap:calc(var(--R)*.025);width:100%;box-sizing:border-box}
+#dials{position:absolute;inset:0;pointer-events:none}
+.dialw{position:absolute;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.dialw svg{width:100%;height:100%;display:block}
+.dialw.wake svg{animation:wake .8s cubic-bezier(.2,.9,.3,1.2)}
+.dialw.reflow svg{animation:reflow .6s cubic-bezier(.2,.9,.3,1)}
+@keyframes wake{0%{opacity:0;transform:scale(.55)}100%{opacity:1;transform:scale(1)}}
+@keyframes reflow{0%{transform:scale(.9) rotate(-14deg)}100%{transform:none}}
+.menu{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));z-index:20}
+.menu summary{list-style:none;width:44px;height:44px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;font-size:20px;color:var(--ink)}
+.menu summary::-webkit-details-marker{display:none}
+.menu .mp{position:absolute;right:0;top:52px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px;display:flex;flex-direction:column;min-width:240px}
+.menu .mp button{background:transparent;border:0;text-align:left;padding:12px;border-radius:10px;font-size:15px;cursor:pointer}
+.menu .mp button:hover{background:#474344}
+.menu .chips{display:flex;flex-wrap:wrap;padding:4px 8px 8px;gap:6px}
+.menu .chip{min-width:40px;height:40px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);background:transparent;font-size:15px;font-weight:700;cursor:pointer;text-align:center}
+.menu .chip[aria-pressed="true"]{background:var(--ink);color:var(--dark);border-color:var(--ink)}
+.menu .mlab{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 12px 4px}
+.menu .mnote{font-size:12px;color:var(--muted);padding:0 12px 6px}
+@media (prefers-reduced-motion:reduce){#rotor{transition:none}*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* ---------- la mesa: 8 lugares fijos ----------
+   1–4 = mesa base (abajo, derecha, arriba, izquierda)
+   5–8 = módulos en las esquinas (se suman de a uno)
+   Cada módulo usa el tono claro del lugar de la base que tiene a su izquierda. */
+const COLORS={1:'#FFBE0B',2:'#FB5607',3:'#06D6A0',4:'#3A86FF',5:'#FFDB75',6:'#FF9A6B',7:'#7FE9C8',8:'#8DB9FF'};
+const ANGLE={1:90,5:45,2:0,6:-45,3:-90,7:-135,4:-180,8:135};
+const ORDER=[1,5,2,6,3,7,4,8];           /* recorrido hacia la derecha alrededor de la mesa */
+const isModule=i=>i>=5;
+const DARK='#2F2D2E',INK='#F7F4EF',MUTED='#C9C3BD';
+const ICONS={
+  flame:'<path d="M12 3c3 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3-1-3-1-5 0-7z"/>',
+  heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+  bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  glass:'<path d="M5 4h14l-7 8zM12 12v8M8 20h8"/>',
+  book:'<path d="M4 5h7v14H4zM13 5h7v14h-7z"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
+};
+const TYPES={
+  zarpado:{name:'Zarpado',color:'#FB5607',icon:'flame',title:'El más zarpado',line:'capaz de cualquier cosa después de las 2 de la mañana',order:'un Negroni, amargo pero inolvidable',noalc:'o una tónica con pomelo',
+    qs:[['¿Quién es más probable que le escriba a su ex esta noche?','a',1],['¿Quién es más probable que termine la noche en un after?','a',1],['¿Quién es más probable que tenga una cuenta secreta en redes?','a',1],['¿Quién es más probable que falte al trabajo mañana por esta noche?','a',0],['¿Quién es más probable que diga "una más y nos vamos" y no se vaya?','a',0],
+      ['¿Quién tiene más pinta de terminar la noche en un after?','g',1],['¿Quién parece el que tiene más chats sin contestar?','g',1],['¿Quién parece el que siempre dice "una más y nos vamos"?','g',0],['¿Quién tiene más pinta de pedir la cuenta a las 5 de la mañana?','g',0]]},
+  corazon:{name:'Corazón',color:'#FF9A6B',icon:'heart',title:'El más compañero',line:'al que todos llamarían a las 4 de la mañana',order:'un Aperol Spritz para compartir',noalc:'o un spritz de naranja sin alcohol',
+    qs:[['¿Quién es más probable que te banque a las 4 de la mañana?','a',0],['¿Quién es más probable que te defienda aunque no tengas razón?','a',0],['¿Quién es más probable que organice la juntada cuando nadie lo hace?','a',0],['¿Quién es más probable que se enamore esta noche?','a',1],
+      ['¿Quién parece el más buena onda de esta mesa?','g',0],['¿Quién tiene más pinta de cuidar al grupo cuando alguien se pasa?','g',0],['¿Quién parece el que se enamora en una noche?','g',1]]},
+  caos:{name:'Caos',color:'#FFBE0B',icon:'bolt',title:'El desastre del grupo',line:'si algo se pierde esta noche, fue por su culpa',order:'una cerveza tirada, en vaso de plástico por las dudas',noalc:'o una limonada, también en plástico',
+    qs:[['¿Quién es más probable que pierda el celular esta noche?','a',0],['¿Quién es más probable que mande un audio al grupo equivocado?','a',0],['¿Quién es más probable que se olvide dónde dejó la campera?','a',0],['¿Quién es más probable que se quede dormido en el taxi?','a',1],
+      ['¿Quién parece el que siempre pierde las llaves?','g',0],['¿Quién tiene más pinta de llegar tarde a todo?','g',0],['¿Quién parece el que se queda dormido en el taxi?','g',1]]},
+  barra:{name:'De la barra',color:'#06D6A0',icon:'glass',title:'El alma de la fiesta',line:'el primero en pedir un tema y el último en irse',order:'un fernet con coca, el clásico de la noche',noalc:'o una coca bien fría',
+    qs:[['¿Quién es más probable que termine bailando arriba de una silla?','a',0],['¿Quién es más probable que le pida al DJ un tema que nadie quiere?','a',0],['¿Quién es más probable que pida "el último" y no sea el último?','a',1],['¿Quién es más probable que se haga amigo del bartender?','a',0],
+      ['¿Quién parece el que conoce a todos los bartenders?','g',0],['¿Quién tiene más pinta de pedir el trago más raro de la carta?','g',0],['¿Quién parece el que arma la previa más larga?','g',1]]},
+  historia:{name:'Historia del grupo',color:'#8DB9FF',icon:'book',title:'La memoria del grupo',line:'el archivo viviente de esta amistad',order:'un gin tonic, como siempre',noalc:'o una tónica con limón',
+    qs:[['¿Quién es más probable que se acuerde de cómo se conocieron?','a',0],['¿Quién es más probable que tenga la foto más vergonzosa del grupo?','a',0],['¿Quién es más probable que cuente la misma anécdota por décima vez?','a',0],['¿Quién es más probable que guarde un secreto del grupo para siempre?','a',0],['¿Quién es más probable que haya protagonizado la peor noche del grupo?','a',1]]},
+  impresion:{name:'Primera impresión',color:'#3A86FF',icon:'eye',title:'El libro abierto',line:'todos lo leyeron igual sin conocerlo',order:'lo que le recomiende el bartender',noalc:'con o sin alcohol',
+    qs:[['¿Quién parece el que organiza todo?','g',0],['¿Quién tiene más pinta de haber viajado solo?','g',0],['¿Quién parece el que mejor baila?','g',0],['¿Quién parece el más competitivo?','g',0],['¿Quién tiene más pinta de tener un apodo vergonzoso?','g',1],['¿Quién parece el que manda el primer mensaje?','g',1]]}
+};
+const TKEYS=Object.keys(TYPES);
+const TYPESBY={amigos:['zarpado','corazon','caos','barra','historia'],grupos:['impresion','zarpado','corazon','caos','barra']};
+
+const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const icon=(k,stroke)=>`<svg viewBox="0 0 24 24" fill="none" stroke="${stroke||'currentColor'}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+const J=i=>'Jugador '+i;
+const col=i=>COLORS[i];
+const pl=(n,a,b)=>n===1?a:b;
+
+/* ---------- estado ---------- */
+const S={phase:'idle',seated:[1,2,3,4],n:4,total:8,mode:'amigos',spice:0,toneVotes:{},toneDone:false,pick:null,deck:[],qi:0,reader:1,votes:{},ready:{},start:{},sel:{},cands:null,winner:null,tally:{},history:[],rot:0,defEnd:0,slides:[],si:0,counting:false,prenda:null,confirm:null,lock:0};
+let timers=[],defTick=null,autoAdv=null,noticeT=null;
+const later=(f,ms)=>{const t=setTimeout(f,ms);timers.push(t);return t};
+const clearTimers=()=>{timers.forEach(clearTimeout);timers=[];clearInterval(defTick);clearTimeout(autoAdv)};
+
+/* jugadores sentados, en orden alrededor de la mesa */
+const P=()=>ORDER.filter(i=>S.seated.includes(i));
+const occ=i=>S.seated.includes(i);
+const seatAngle=i=>ANGLE[i];
+const idx=i=>P().indexOf(i);
+const right=i=>{const L=P();return L[(idx(i)+1)%L.length]};
+const left=i=>{const L=P();return L[(idx(i)-1+L.length)%L.length]};
+const front=i=>{const L=P();return L[(idx(i)+Math.floor(L.length/2))%L.length]};
+const groupOf=i=>idx(i)<Math.ceil(S.n/2)?'A':'B';
+const members=g=>P().filter(i=>groupOf(i)===g);
+const isG=()=>S.mode==='grupos';
+function candidates(seat){return P().filter(j=>j!==seat&&!(isG()&&groupOf(j)===groupOf(seat)))}
+/* dónde cae el jugador j en el pad del jugador seat: "vos" abajo, el resto en orden, repartiendo el círculo entero */
+function local(seat,j){const L=P(),n=L.length;return 90-((L.indexOf(j)-L.indexOf(seat)+n)%n)*360/n}
+
+/* ---------- armado ---------- */
+window.addEventListener('resize',()=>layout());
+function drawGame(){
+  document.querySelectorAll('.menu').forEach(e=>e.remove());
+  $('#app').innerHTML=`<div id="stage"><div id="disc"><svg id="ring"></svg><div id="seats"></div><div id="rotor"><div id="content"></div></div><div id="notice" role="status" aria-live="polite"></div></div><div id="dials"></div></div>`;
+  const m=document.createElement('details');m.className='menu';
+  m.innerHTML=`<summary aria-label="Menú del facilitador">⋯</summary><div class="mp">
+    <span class="mlab">Simular el sensor de lugar</span>
+    <div class="mnote">Tocá un lugar para sentar o levantar a alguien. 1–4: mesa base. 5–8: módulos.</div>
+    <div class="chips">${[1,2,3,4,5,6,7,8].map(i=>`<button class="chip" data-a="seat" data-v="${i}" aria-pressed="${occ(i)}">${i}</button>`).join('')}</div>
+    <span class="mlab">Preguntas por ronda</span>
+    <div class="chips">${[6,8,10].map(i=>`<button class="chip" data-a="setT" data-v="${i}" aria-pressed="${S.total===i}">${i}</button>`).join('')}</div>
+    <span class="mlab">Durante el juego</span>
+    <button data-a="mReveal">Revelar ahora</button><button data-a="mSkip">Saltar defensa o prenda</button><button data-a="mWrap">Ir al wrapped</button><button data-a="mSetup">Volver al inicio</button></div>`;
+  document.body.appendChild(m);
+  buildDials();layout();render();
+}
+function layout(){
+  const st=$('#stage');if(!st)return;
+  const size=Math.max(300,Math.min(innerWidth-32,innerHeight-24));
+  const dr=Math.max(40,Math.min(78,size*0.088));
+  const R=size/2-2*dr-14;
+  st.style.width=st.style.height=size+'px';st.style.setProperty('--R',R+'px');
+  const d=$('#disc');d.style.width=d.style.height=2*R+'px';
+  S.R=R;S.dr=dr;S.size=size;
+  document.querySelectorAll('.dialw').forEach(w=>{
+    const i=+w.dataset.seat,a=seatAngle(i)*Math.PI/180,rd=size/2-dr-4;
+    w.style.width=w.style.height=2*dr+'px';
+    w.style.left=(size/2+Math.cos(a)*rd-dr)+'px';w.style.top=(size/2+Math.sin(a)*rd-dr)+'px';
+    w.style.transform=`rotate(${seatAngle(i)-90}deg)`;
+  });
+  renderSeats();renderRing();
+}
+function buildDials(){
+  const box=$('#dials');box.innerHTML='';
+  ORDER.forEach(i=>{
+    const w=document.createElement('div');w.className='dialw';w.dataset.seat=i;w.tabIndex=0;
+    w.setAttribute('role','group');
+    attachDial(w,i);
+    w.addEventListener('keydown',e=>dialKey(e,i));
+    box.appendChild(w);
+  });
+}
+
+/* ---------- sumar y sacar jugadores (sensor de lugar) ---------- */
+function flash(t){const n=$('#notice');if(!n)return;n.textContent=t;n.classList.add('show');clearTimeout(noticeT);noticeT=setTimeout(()=>n.classList.remove('show'),2600)}
+function animate(i,cls){const w=document.querySelector(`.dialw[data-seat="${i}"]`);if(!w)return;w.classList.remove('wake','reflow');void w.offsetWidth;w.classList.add(cls);setTimeout(()=>w.classList.remove(cls),850)}
+function setSeat(i,on){
+  if(on===occ(i))return;
+  if(!on&&S.n<=2){flash('Hacen falta al menos 2 jugadores');return}
+  S.seated=on?[...S.seated,i]:S.seated.filter(x=>x!==i);
+  S.n=S.seated.length;
+  delete S.start[i];delete S.votes[i];delete S.sel[i];delete S.ready[i];delete S.toneVotes[i];
+  if(isG()&&S.n<4)S.mode='amigos';
+  document.querySelectorAll('.menu .chip[data-a="seat"]').forEach(c=>c.setAttribute('aria-pressed',occ(+c.dataset.v)));
+  flash(on?(isModule(i)?'Se sumó un módulo. El juego también cambia.':'Se sumó alguien. El juego también cambia.'):'Alguien se levantó. La mesa se acomoda.');
+  const ph=S.phase;
+  if(['q','tie','reveal','defense','confirm','prenda'].includes(ph)){
+    clearTimers();
+    if(!occ(S.reader))S.reader=P()[0];
+    if(ph==='q'||ph==='tie'||(ph==='reveal'&&S.counting))startQuestion();else nextTurn();
+  }else{render();if(ph==='setTone'&&!S.toneDone)checkTone();if(ph==='idle'&&S.n>0&&allStarted()){S.start[i]=false;render()}}
+  if(on)animate(i,'wake');
+  P().forEach(j=>{if(j!==i)animate(j,'reflow')});
+}
+
+/* ---------- pads ---------- */
+function dialState(seat){
+  if(!occ(seat))return{empty:true,module:isModule(seat)};
+  const ph=S.phase,others=candidates(seat),sel=S.sel[seat]||null;
+  if(ph==='setMode')return{choice:['Nos conocemos','Somos dos grupos'],pick:S.pick,center:S.pick!=null?'✓':'Elegí'};
+  if(ph==='setTone'){
+    if(S.toneVotes[seat]!=null)return{center:'✓\nVotaste',hideRing:true};
+    return{choice:['Tranqui','Picante'],pick:null,center:'Votá'};
+  }
+  if(ph==='q'){
+    if(S.votes[seat]!=null)return{list:others,center:S.votes[seat]===0?'✓\nPasaste':'✓\nVotaste',centerOn:true,dim:true};
+    return{active:true,canPass:true,list:others,sel,center:sel==='pass'?'Confirmar\npaso':sel?'Confirmar\nJ'+sel:'Girá\ny elegí',centerOn:!!sel};
+  }
+  if(ph==='tie'){
+    if(seat===S.reader)return{active:true,list:S.cands||[],sel,center:sel?'Desempatar\nJ'+sel:'Elegí entre\nlos empatados',centerOn:!!sel};
+    return{list:others,center:'El lector\ndesempata',dim:true};
+  }
+  if(ph==='confirm'){
+    if(seat===S.winner&&S.confirm==null)return{choice:['Sí, es cierto','No, para nada'],center:'¿Es\ncierto?'};
+    return{center:'Esperá',hideRing:true};
+  }
+  if(ph==='defense')return{center:S.ready[seat]?'✓\nListo':'Seguir',centerOn:!S.ready[seat],hideRing:true};
+  if(ph==='prenda')return{center:'Hecho',centerOn:true,hideRing:true};
+  if(ph==='wrapped')return{center:'Siguiente',centerOn:true,hideRing:true};
+  if(ph==='idle')return{center:S.start[seat]?'✓\nListo':'Empezar',centerOn:!S.start[seat],hideRing:true};
+  return{center:'Mirá la\npantalla',hideRing:true};
+}
+function arcPath(a0,a1,r0,r1){const p=(a,r)=>[(Math.cos(a*Math.PI/180)*r).toFixed(2),(Math.sin(a*Math.PI/180)*r).toFixed(2)];const l=a1-a0>180?1:0;const [x0,y0]=p(a0,r1),[x1,y1]=p(a1,r1),[x2,y2]=p(a1,r0),[x3,y3]=p(a0,r0);return `M${x0} ${y0}A${r1} ${r1} 0 ${l} 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 ${l} 0 ${x3} ${y3}Z`}
+function txtLines(str,fs,fill,y0=0,weight=800){const L=str.split('\n');return L.map((t,k)=>`<text x="0" y="${(y0+(k-(L.length-1)/2)*fs*1.15+fs*0.35).toFixed(1)}" text-anchor="middle" font-family="Figtree,sans-serif" font-size="${fs}" font-weight="${weight}" fill="${fill}">${esc(t)}</text>`).join('')}
+function dialSVG(seat,st){
+  if(st.empty){
+    /* pad apagado: vidrio negro. Si es un módulo que todavía no está, solo se ve el contorno */
+    let s=`<svg viewBox="-100 -100 200 200" aria-hidden="true">`;
+    if(st.module)s+=`<circle r="94" fill="none" stroke="#4A4647" stroke-width="2.5" stroke-dasharray="7 7"/><g transform="translate(0 -20) rotate(45)" stroke="#6E696A" stroke-width="4" stroke-linecap="round"><path d="M-11 0H11M0 -11V11"/></g>`+txtLines('Sumar\nmódulo',14,'#8F8986',24,700);
+    else s+=`<circle r="97" fill="#161516" stroke="#3A3839" stroke-width="2"/>`+txtLines('Libre',16,'#6E696A',-8)+txtLines('sentate para jugar',11,'#5E595A',16,600);
+    return s+'</svg>';
+  }
+  const L=P(),n=L.length,sec=360/n,gap=n>2?3.5:5;
+  let s=`<svg viewBox="-100 -100 200 200" aria-hidden="true"><circle r="97" fill="#1C1B1C" stroke="${col(seat)}" stroke-width="4"/>`;
+  if(st.choice){
+    /* dos mitades: arriba y abajo. El texto sigue la curva del aro y se lee derecho en las dos */
+    const g=4,fs=15;
+    const top=st.pick===0,bot=st.pick===1;
+    s+=`<defs><path id="tpa${seat}" d="M-65 0A65 65 0 0 1 65 0"/><path id="tpb${seat}" d="M-77 0A77 77 0 0 0 77 0"/></defs>`;
+    s+=`<path d="${arcPath(180+g,360-g,50,91)}" fill="${top?col(seat):'#3A3839'}"/>`;
+    s+=`<path d="${arcPath(g,180-g,50,91)}" fill="${bot?col(seat):'#3A3839'}"/>`;
+    s+=`<text font-family="Figtree,sans-serif" font-size="${fs}" font-weight="800" fill="${top?DARK:INK}"><textPath href="#tpa${seat}" startOffset="50%" text-anchor="middle">${esc(st.choice[0])}</textPath></text>`;
+    s+=`<text font-family="Figtree,sans-serif" font-size="${fs}" font-weight="800" fill="${bot?DARK:INK}"><textPath href="#tpb${seat}" startOffset="50%" text-anchor="middle">${esc(st.choice[1])}</textPath></text>`;
+    s+=`<circle r="42" fill="${st.pick!=null?col(seat):'#2A2829'}"/>`+txtLines(st.center||'Elegí',st.center&&st.center.includes('\n')?12.5:14,st.pick!=null?DARK:INK);
+    return s+'</svg>';
+  }
+  if(!st.hideRing&&st.list){
+    L.forEach(j=>{
+      const a=local(seat,j),me=j===seat;
+      const allowed=me?!!st.canPass:st.list.includes(j);
+      const on=me?st.sel==='pass':st.sel===j;
+      let fill=me?'#4A4647':col(j),op;
+      if(me){op=1;if(on)fill=INK}
+      else if(!allowed)op=.1;
+      else if(on)op=1;
+      else if(st.dim)op=.22;
+      else op=st.sel?.38:.92;
+      s+=`<path d="${arcPath(a-sec/2+gap,a+sec/2-gap,52,91)}" fill="${fill}" fill-opacity="${op}"/>`;
+      const lx=Math.cos(a*Math.PI/180)*71.5,ly=Math.sin(a*Math.PI/180)*71.5;
+      const tc=me?(on?DARK:INK):(!allowed?'#6E696A':op>=.9?DARK:INK);
+      const fs=n>6?13:15;
+      s+=`<text x="${lx.toFixed(1)}" y="${(ly+fs*.35).toFixed(1)}" text-anchor="middle" font-family="Figtree,sans-serif" font-size="${fs}" font-weight="800" fill="${tc}">${me?(on?'paso':'vos'):'J'+j}</text>`;
+    });
+  }
+  s+=`<circle r="${st.hideRing?80:44}" fill="${st.centerOn?col(seat):'#2A2829'}"/>`;
+  const Lc=st.center.split('\n');
+  const fs=st.hideRing?(Lc.length>1?20:24):(Lc.length>1?12.5:14);
+  s+=txtLines(st.center,fs,st.centerOn?DARK:INK);
+  return s+'</svg>';
+}
+function attachDial(w,seat){
+  let down=false,moved=false,startCenter=false;
+  const getRot=()=>seatAngle(seat)-90;
+  const pick=e=>{const r=w.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy;return{dist:Math.hypot(dx,dy)/(r.width/2),a:Math.atan2(dy,dx)*180/Math.PI-getRot()}};
+  w.addEventListener('pointerdown',e=>{
+    if(!occ(seat)){setSeat(seat,true);return}
+    const {dist,a}=pick(e);down=true;moved=false;startCenter=dist<0.45&&!dialState(seat).choice;
+    try{w.setPointerCapture(e.pointerId)}catch(_){}
+    if(!startCenter)screenSel(seat,a)});
+  w.addEventListener('pointermove',e=>{if(!down)return;const {dist,a}=pick(e);if(!startCenter||dist>0.5){moved=true;startCenter=false;screenSel(seat,a)}});
+  w.addEventListener('pointerup',()=>{if(!down)return;down=false;if(startCenter&&!moved)screenCenter(seat)});
+  w.addEventListener('pointercancel',()=>{down=false});
+}
+function nearest(seat,a){let best=null,bd=999;P().forEach(j=>{const d=Math.abs(((a-local(seat,j))%360+540)%360-180);if(d<bd){bd=d;best=j}});return best}
+function dialKey(e,seat){
+  if(!occ(seat)){if(e.key==='Enter'||e.key===' '){e.preventDefault();setSeat(seat,true)}return}
+  const st=dialState(seat);
+  if(st.choice&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();choose(seat,e.key==='ArrowUp'?0:1);return}
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();if(!st.active)return;const L=st.canPass?[...st.list,'pass']:st.list;if(!L.length)return;const cur=L.indexOf(S.sel[seat]);const nx=e.key==='ArrowRight'?(cur+1)%L.length:(cur-1+L.length)%L.length;S.sel[seat]=L[nx<0?0:nx];renderDial(seat)}
+  else if(e.key==='Enter'||e.key===' '){e.preventDefault();screenCenter(seat)}
+}
+function renderDial(i){const w=document.querySelector(`.dialw[data-seat="${i}"]`);if(!w)return;w.innerHTML=dialSVG(i,dialState(i));w.setAttribute('aria-label',occ(i)?'Pad de '+J(i):(isModule(i)?'Lugar '+i+': módulo sin agregar':'Lugar '+i+' libre'))}
+function renderDials(){ORDER.forEach(renderDial)}
+function screenSel(i,a){
+  const st=dialState(i);
+  if(st.choice){choose(i,Math.sin(a*Math.PI/180)<0?0:1);return}
+  if(!st.active)return;
+  const t=nearest(i,a);
+  let v=null;
+  if(t===i){if(st.canPass)v='pass'}else if(st.list.includes(t))v=t;
+  if(v&&v!==S.sel[i]){S.sel[i]=v;renderDial(i)}
+}
+function choose(i,idx){
+  if(S.phase==='setMode'){
+    /* el modo es un dato del grupo: lo elige una sola persona y vale para todos */
+    if(Date.now()<S.lock||S.pick!=null)return;S.lock=Date.now()+900;
+    S.pick=idx;S.mode=idx?'grupos':'amigos';render();later(()=>{S.pick=null;S.toneVotes={};S.phase='setTone';render()},900)}
+  else if(S.phase==='setTone'){
+    /* el tono se vota: cada uno en secreto, la mesa saca el promedio */
+    if(S.toneVotes[i]!=null)return;
+    S.toneVotes[i]=idx;render();checkTone();
+  }
+  else if(S.phase==='confirm'&&i===S.winner&&S.confirm==null){if(Date.now()<S.lock)return;S.lock=Date.now()+900;S.confirm=idx===0;S.history[S.history.length-1].confirm=S.confirm;render();later(afterQuestion,2400)}
+}
+function checkTone(){
+  if(S.phase!=='setTone'||!P().every(i=>S.toneVotes[i]!=null))return;
+  const hot=P().filter(i=>S.toneVotes[i]===1).length;
+  S.spice=hot/S.n;S.toneDone=true;render();
+  later(()=>{S.toneDone=false;startGame()},3200);
+}
+function allStarted(){return P().every(i=>S.start[i])}
+function screenCenter(i){
+  const ph=S.phase;
+  if(ph==='q'){if(S.votes[i]!=null)return;if(S.sel[i]){S.votes[i]=S.sel[i]==='pass'?0:S.sel[i];S.sel[i]=null;render();checkAll()}}
+  else if(ph==='tie'){if(i===S.reader&&S.sel[i]&&S.cands.includes(S.sel[i])){const w=S.sel[i];S.sel[i]=null;decideTie(w)}}
+  else if(ph==='defense'){S.ready[i]=!S.ready[i];render();checkReady()}
+  else if(ph==='prenda'){S.prenda=null;nextTurn()}
+  else if(ph==='wrapped'){nextSlide()}
+  else if(ph==='idle'){
+    S.start[i]=!S.start[i];render();
+    if(allStarted()){clearTimers();later(()=>{if(S.phase!=='idle'||!allStarted())return;S.start={};S.pick=null;S.toneVotes={};S.phase=S.n>=4?'setMode':'setTone';if(S.n<4)S.mode='amigos';render()},700)}
+  }
+}
+
+/* ---------- flujo ---------- */
+/* el promedio del voto de tono regula cuántas preguntas picantes tiene la ronda (como un dimmer) */
+function buildDeck(total){
+  const types=TYPESBY[S.mode],m=isG()?'g':'a',pool={0:{},1:{}};
+  const fill=()=>types.forEach(t=>[0,1].forEach(sp=>{pool[sp][t]=shuffle(TYPES[t].qs.filter(q=>q[1]===m&&q[2]===sp).map(q=>q[0]))}));
+  fill();
+  const nSp=Math.round(S.spice*total);
+  const flags=shuffle(Array.from({length:total},(_,k)=>k<nSp?1:0));
+  const out=[];let last=null;
+  flags.forEach(f=>{
+    let sp=f,avail=types.filter(t=>pool[sp][t].length);
+    if(!avail.length){sp=1-f;avail=types.filter(t=>pool[sp][t].length)}
+    if(!avail.length){fill();sp=f;avail=types.filter(t=>pool[sp][t].length)}
+    let c=avail.filter(t=>t!==last);if(!c.length)c=avail;
+    const t=c[Math.floor(Math.random()*c.length)];
+    out.push({type:t,text:pool[sp][t].shift(),spicy:sp});last=t;
+  });
+  return out;
+}
+function startGame(){
+  clearTimers();
+  S.deck=buildDeck(S.total);S.history=[];S.qi=0;S.reader=P()[0];S.rot=0;
+  startQuestion();
+}
+function startQuestion(){
+  S.phase='q';S.votes={};S.ready={};S.sel={};S.cands=null;S.winner=null;S.tally={};S.counting=false;S.confirm=null;S.prenda=null;
+  rotateTo(seatAngle(S.reader)-90);render();
+}
+function rotateTo(t){const d=((t-S.rot)%360+540)%360-180;S.rot+=d}
+function checkAll(){if(S.phase==='q'&&P().every(i=>S.votes[i]!=null)){S.phase='reveal';S.counting=true;render();later(reveal,600)}}
+function reveal(){
+  S.phase='reveal';S.counting=true;S.tally={};render();
+  const order=P().filter(v=>S.votes[v]);
+  order.forEach((v,k)=>later(()=>{const t=S.votes[v];S.tally[t]=(S.tally[t]||0)+1;renderSeats()},450*(k+1)));
+  later(()=>{
+    S.counting=false;let max=0;Object.values(S.tally).forEach(c=>{if(c>max)max=c});
+    const tied=Object.keys(S.tally).filter(k=>S.tally[k]===max).map(Number);
+    if(max===0){finish(null);return}
+    if(tied.length>1){S.phase='tie';S.cands=tied;S.sel={};render();return}
+    finish(tied[0]);
+  },450*(order.length+1)+500);
+}
+function decideTie(w){if(S.phase!=='tie')return;S.cands=null;finish(w)}
+function finish(w){
+  S.winner=w;S.phase='reveal';const q=S.deck[S.qi];
+  S.history.push({type:q.type,text:q.text,reader:S.reader,votes:{...S.votes},winner:w});
+  render();
+  if(w==null){later(nextTurn,1800);return}
+  later(()=>isG()?startConfirm():startDefense(),2400);
+}
+function startConfirm(){S.phase='confirm';S.confirm=null;render()}
+function startDefense(){
+  S.phase='defense';S.ready={};S.defEnd=Date.now()+30000;render();
+  clearInterval(defTick);
+  defTick=setInterval(()=>{if(S.phase!=='defense'){clearInterval(defTick);return}if(Date.now()>=S.defEnd){clearInterval(defTick);afterQuestion();return}tickDefense()},200);
+}
+function checkReady(){if(S.phase==='defense'&&P().every(i=>S.ready[i])){clearInterval(defTick);afterQuestion()}}
+function afterQuestion(){
+  clearInterval(defTick);
+  if(S.winner!=null&&occ(S.winner)&&S.qi%3===2){startPrenda();return}
+  nextTurn();
+}
+function startPrenda(){
+  const w=S.winner,voters=P().filter(v=>S.votes[v]===w);
+  const v=voters[0]||right(w);
+  /* las prendas deciden qué se pide o quién invita, nunca cuánto se toma */
+  const opts=[
+    {t:`${J(right(w))} elige el próximo trago de ${J(w)}`,d:'El de su derecha decide qué pide en la próxima ronda, con o sin alcohol.'},
+    {t:`${J(w)} brinda con ${J(v)}`,d:`${J(v)} lo votó en esta pregunta.`},
+    {t:`${J(w)} elige algo de la carta para compartir`,d:'Algo para el centro de la mesa, para todos.'},
+    {t:`${J(w)} cuenta en 30 segundos por qué no es así`,d:'Si la mesa no le cree, invita la próxima.'}
+  ];
+  S.prenda=opts[Math.floor(Math.random()*opts.length)];S.phase='prenda';render();
+}
+function nextTurn(){
+  clearInterval(defTick);S.qi++;
+  if(S.qi>=S.deck.length){startWrapped();return}
+  S.reader=occ(S.reader)?right(S.reader):P()[0];startQuestion();
+}
+
+/* ---------- wrapped ---------- */
+function shortQ(t){return t.replace(/^¿Quién (es más probable que|parece el que|parece el|tiene más pinta de) /,'').replace(/\?$/,'')}
+function buildSlides(){
+  const ps=P(),n=ps.length,H=S.history;
+  const rec={},recT={};for(let p=1;p<=8;p++){rec[p]=0;recT[p]={};TKEYS.forEach(t=>recT[p][t]=0)}
+  let total=0;H.forEach(h=>Object.values(h.votes).forEach(t=>{if(!t)return;rec[t]++;recT[t][h.type]++;total++}));
+  const pairs=[];ps.forEach(p=>TKEYS.forEach(t=>{if(recT[p][t]>0)pairs.push({p,t,c:recT[p][t]})}));
+  pairs.sort((a,b)=>b.c-a.c);
+  const asg={},usedT=new Set();
+  pairs.forEach(x=>{if(!asg[x.p]&&!usedT.has(x.t)){asg[x.p]=x.t;usedT.add(x.t)}});
+  ps.forEach(p=>{if(!asg[p]){if(rec[p]>0)asg[p]=TKEYS.reduce((b,t)=>recT[p][t]>recT[p][b]?t:b,TKEYS[0]);else asg[p]='misterio'}});
+  const slides=[];
+  slides.push({kind:'group',eyebrow:'Fin de la ronda',title:'La mesa sacó conclusiones',lines:[`${H.length} preguntas y ${total} votos secretos.`,isG()?'Ahora, qué tan bien se leyeron.':'Ahora, lo que piensa el grupo de cada uno.']});
+  ps.forEach(p=>{
+    const t=asg[p];
+    if(t==='misterio')slides.push({kind:'player',seat:p,title:'El misterio de la mesa',body:'Nadie lo votó en toda la ronda. Nadie sabe de qué es capaz.',order:'un trago sorpresa del bartender',noalc:'con o sin alcohol'});
+    else{const c=recT[p][t];slides.push({kind:'player',seat:p,title:TYPES[t].title,body:`${c} ${pl(c,'voto','votos')} en ${TYPES[t].name.toLowerCase()}: ${TYPES[t].line}.`,order:TYPES[t].order,noalc:TYPES[t].noalc,color:TYPES[t].color,icon:TYPES[t].icon,tname:TYPES[t].name})}
+  });
+  if(isG()){
+    const acc=g=>{const hs=H.filter(h=>h.winner!=null&&occ(h.winner)&&groupOf(h.winner)!==g&&h.confirm!=null);return{ok:hs.filter(h=>h.confirm).length,tot:hs.length}};
+    const A=acc('A'),B=acc('B');
+    slides.push({kind:'group',eyebrow:'Qué tan bien se leyeron',title:A.ok+B.ok>=(A.tot+B.tot)/2?'Se leyeron bastante bien':'Todavía no se conocen nada',lines:[`El grupo A le acertó al B en ${A.ok} de ${A.tot}.`,`El grupo B le acertó al A en ${B.ok} de ${B.tot}.`]});
+    let ch=null;members('A').forEach(a=>members('B').forEach(b=>{let ab=0,ba=0;H.forEach(h=>{if(h.votes[a]===b)ab++;if(h.votes[b]===a)ba++});if(ab+ba>=2&&(!ch||ab+ba>ch.c))ch={a,b,c:ab+ba}}));
+    if(ch)slides.push({kind:'group',eyebrow:'Química entre grupos',title:`${J(ch.a)} y ${J(ch.b)} se leyeron mutuamente`,lines:[`Se eligieron entre ellos ${ch.c} veces.`]});
+  }else{
+    let best=null;
+    for(let x=0;x<n;x++)for(let y=x+1;y<n;y++){const a=ps[x],b=ps[y];let same=0,both=0;H.forEach(h=>{if(h.votes[a]&&h.votes[b]){both++;if(h.votes[a]===h.votes[b])same++}});if(same>=2&&(!best||same>best.same))best={a,b,same,both}}
+    slides.push(best?{kind:'group',eyebrow:'Las alianzas',title:`${J(best.a)} y ${J(best.b)} se tienen fichados`,lines:[`Votaron igual en ${best.same} de ${best.both} preguntas.`]}:{kind:'group',eyebrow:'Las alianzas',title:'Nadie piensa igual',lines:['Ningún par votó igual más de una vez.']});
+  }
+  const facts=[];
+  const elig=w=>isG()?members(groupOf(w)==='A'?'B':'A').length:n-1;
+  const un=H.find(h=>h.winner!=null&&occ(h.winner)&&Object.values(h.votes).filter(t=>t===h.winner).length===elig(h.winner)&&elig(h.winner)>1);
+  if(un)facts.push(`Unanimidad: para todos, ${J(un.winner)} es quien ${shortQ(un.text)}.`);
+  const mix=ps.find(p=>recT[p].zarpado>=1&&recT[p].corazon>=1);
+  if(mix)facts.push(`${J(mix)}: capaz de lo peor, pero te busca a las 4 de la mañana.`);
+  const top=ps.reduce((b,p)=>rec[p]>rec[b]?p:b,ps[0]);
+  if(rec[top]>0)facts.push(`El más señalado de la ronda: ${J(top)}, con ${rec[top]} ${pl(rec[top],'voto','votos')}.`);
+  const passes=H.reduce((c,h)=>c+Object.values(h.votes).filter(t=>t===0).length,0);
+  if(passes>0&&facts.length<2)facts.push(`Hubo ${passes} ${pl(passes,'pase','pases')}: no todo se dice en la mesa.`);
+  if(facts.length)slides.push({kind:'group',eyebrow:'Datos raros',title:'Lo que dicen los votos secretos',lines:facts.slice(0,2)});
+  const PR={zarpado:p=>[`${J(left(p))} elige el próximo trago de ${J(p)}.`,'Por ser el más zarpado. Con o sin alcohol.'],misterio:p=>[`El bartender le prepara algo sorpresa a ${J(p)}.`,'Por ser el misterio de la mesa.'],
+    impresion:p=>[`${J(front(p))} le invita el próximo trago a ${J(p)}, para seguir conociéndose.`,'Por ser el libro abierto.'],corazon:p=>[`La mesa le invita la próxima a ${J(p)}.`,'Por ser el más compañero.'],
+    caos:p=>[`${J(p)} pide agua para todos y cuida los celulares.`,'Por ser el desastre del grupo.'],barra:p=>[`${J(p)} elige algo de la carta para toda la mesa.`,'Por ser el alma de la fiesta.'],
+    historia:p=>[`${J(p)} cuenta la mejor anécdota del grupo mientras brindan.`,'Por ser la memoria del grupo.']};
+  const prio=['zarpado','misterio','impresion','corazon','barra','caos','historia'];
+  const pr=[];prio.forEach(t=>ps.forEach(p=>{if(asg[p]===t&&pr.length<3)pr.push({seat:p,x:PR[t](p)})}));
+  pr.forEach(o=>slides.push({kind:'prenda',seat:o.seat,title:o.x[0],body:o.x[1]}));
+  slides.push({kind:'final'});
+  return slides;
+}
+function startWrapped(){clearTimers();S.phase='wrapped';S.slides=buildSlides();S.si=0;showSlide()}
+function showSlide(){
+  const sl=S.slides[S.si];rotateTo(sl.seat&&occ(sl.seat)?seatAngle(sl.seat)-90:0);render();
+  clearTimeout(autoAdv);if(sl.kind!=='final')autoAdv=setTimeout(nextSlide,sl.kind==='group'?8500:7000);
+}
+function nextSlide(){if(S.phase!=='wrapped')return;if(Date.now()<S.lock)return;S.lock=Date.now()+400;if(S.si<S.slides.length-1){S.si++;showSlide()}}
+
+/* ---------- render ---------- */
+function render(){
+  if(!$('#disc'))return;
+  $('#rotor').style.transform=`rotate(${S.rot}deg)`;
+  $('#disc').classList.toggle('tappable',S.phase==='wrapped');
+  renderRing();renderSeats();renderContent();renderDials();
+}
+function renderRing(){
+  const R=S.R||200,el=$('#ring');if(!el)return;
+  el.setAttribute('viewBox',`0 0 ${2*R} ${2*R}`);
+  const q=S.deck[S.qi],inQ=['q','reveal','tie','defense','confirm','prenda'].includes(S.phase)&&q;
+  const c=S.phase==='prenda'?'#FFBE0B':inQ?TYPES[q.type].color:'#06D6A0';
+  let s=`<circle cx="${R}" cy="${R}" r="${R-5}" fill="none" stroke="${c}" stroke-width="5"/>`;
+  if(S.phase==='defense'){const L=2*Math.PI*(R-14),f=Math.max(0,(S.defEnd-Date.now())/30000);s+=`<circle id="cd" cx="${R}" cy="${R}" r="${R-14}" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L*(1-f)}" transform="rotate(-90 ${R} ${R})"/>`}
+  if(S.phase==='wrapped'){const k=S.slides.length,gap=4,seg=360/k;for(let i=0;i<k;i++){const a0=(i*seg+gap/2-90)*Math.PI/180,a1=((i+1)*seg-gap/2-90)*Math.PI/180,r=R-14;s+=`<path d="M${R+Math.cos(a0)*r} ${R+Math.sin(a0)*r}A${r} ${r} 0 0 1 ${R+Math.cos(a1)*r} ${R+Math.sin(a1)*r}" fill="none" stroke="${i<=S.si?INK:'#4A4647'}" stroke-width="4" stroke-linecap="round"/>`}}
+  el.innerHTML=s;
+}
+function tickDefense(){
+  const R=S.R,cd=$('#cd');if(cd){const L=2*Math.PI*(R-14),f=Math.max(0,(S.defEnd-Date.now())/30000);cd.setAttribute('stroke-dashoffset',L*(1-f))}
+  const sec=$('#sec');if(sec)sec.textContent=Math.ceil(Math.max(0,S.defEnd-Date.now())/1000);
+}
+function renderSeats(){
+  const el=$('#seats');if(!el)return;const R=S.R;let s='';
+  ORDER.forEach(i=>{
+    const a=seatAngle(i)*Math.PI/180,r=R*0.85,x=R+Math.cos(a)*r,y=R+Math.sin(a)*r,cls=['seat'];
+    if(!occ(i)){if(S.phase==='idle'||S.phase==='setMode'||S.phase==='setTone'){cls.push('off');s+=`<div class="${cls.join(' ')}" style="left:${x}px;top:${y}px"><div class="bub">${i}</div></div>`}return}
+    if((S.phase==='q'||S.phase==='tie')&&i===S.reader)cls.push('reader');
+    if(S.winner===i&&['reveal','defense','confirm','prenda'].includes(S.phase))cls.push('win');
+    if(S.phase==='wrapped'){const sl=S.slides[S.si];if(sl&&sl.seat===i)cls.push('win')}
+    const voted=S.phase==='q'&&S.votes[i]!=null;
+    const cnt=['reveal','tie','defense','confirm'].includes(S.phase)&&S.tally[i]?`<span class="cnt">${S.tally[i]}</span>`:'';
+    let tag=S.phase==='q'?(i===S.reader?'lee':voted?'✓':''):S.phase==='idle'&&S.start[i]?'✓':'';
+    if(!tag&&isG()&&!['idle','setMode','setTone'].includes(S.phase))tag='Grupo '+groupOf(i);
+    s+=`<div class="${cls.join(' ')}" style="left:${x}px;top:${y}px;color:${col(i)}"><div class="bub" style="background:${col(i)};position:relative">${i}${cnt}</div><span class="tag" style="transform:rotate(${seatAngle(i)-90}deg)">${tag}</span></div>`;
+  });
+  el.innerHTML=s;
+}
+function renderContent(){
+  const el=$('#content'),rot=$('#rotor');if(!el)return;
+  const q=S.deck[S.qi];
+  rot.querySelectorAll('.halves').forEach(h=>h.remove());el.style.display='';
+  const ph=S.phase;
+  if(ph==='idle'){
+    const ns=P().filter(i=>S.start[i]).length,mods=P().filter(isModule).length;
+    el.innerHTML=`<span class="eb">WOMI · Mesa de bar</span><div class="big" style="font-size:calc(var(--R)*.14)">¿Quién es más probable?</div>
+      <div class="sub"><b>${S.n} jugadores</b> en la mesa${mods?` · ${mods} ${pl(mods,'módulo','módulos')}`:''}</div>
+      <div class="votedots" aria-label="${ns} de ${S.n} listos">${P().map(i=>`<i class="${S.start[i]?'on':''}"></i>`).join('')}</div>
+      <div class="sub">${ns===0?'Todos tocan <b>Empezar</b> en su pad':ns<S.n?`<b>${ns} de ${S.n}</b> listos. Faltan ${S.n-ns}.`:'<b>¡Arrancamos!</b>'}</div>
+      <div class="hint">¿Llega alguien más? Que se siente en un lugar libre: la mesa lo detecta.</div>`;return;
+  }
+  if(ph==='setMode'){
+    const sel=k=>S.pick===k?` style="border-color:var(--accent)"`:'';
+    el.innerHTML=`<span class="eb">Paso 1 de 2</span><div class="big">¿Se conocen?</div>
+      <div class="opts2"><div${sel(0)}><span class="hint">▲ Arriba</span><b>Nos conocemos</b>Preguntas sobre lo que saben unos de otros.</div><div${sel(1)}><span class="hint">▼ Abajo</span><b>Somos dos grupos</b>Primeras impresiones. Se vota al otro grupo.</div></div>
+      <div class="sub">${S.pick==null?'Con que <b>uno</b> elija en su pad alcanza: vale para toda la mesa.':`<b>${S.pick?'Somos dos grupos':'Nos conocemos'}</b>`}</div>`;return;
+  }
+  if(ph==='setTone'){
+    const nv=P().filter(i=>S.toneVotes[i]!=null).length;
+    if(S.toneDone){
+      const hot=Math.round(S.spice*S.n),pct=Math.round(S.spice*100),nq=Math.round(S.spice*S.total);
+      el.innerHTML=`<span class="eb">Votaron todos</span><div class="big">${pct===0?'Tranqui':pct===100?'Bien picante':pct<50?'Un toque picante':pct===50?'Mitad y mitad':'Bastante picante'}</div>
+        <div class="spice" style="width:80%;height:calc(var(--R)*.05);border-radius:99px;background:#3A3839;overflow:hidden"><div style="height:100%;width:${Math.max(pct,3)}%;background:linear-gradient(90deg,#FFBE0B,#FB5607);border-radius:99px"></div></div>
+        <div class="sub"><b>${hot} de ${S.n}</b> votaron picante → <b>${nq} de ${S.total}</b> preguntas picantes en esta ronda</div>`;return;
+    }
+    el.innerHTML=`<span class="eb">${S.n>=4?'Paso 2 de 2 · ':''}${S.mode==='grupos'?'Somos dos grupos':'Nos conocemos'}</span><div class="big">¿Qué tan picante?</div>
+      <div class="opts2"><div><span class="hint">▲ Arriba</span><b>Tranqui</b>Para arrancar suave.</div><div><span class="hint">▼ Abajo</span><b>Picante</b>Más zarpado, sin crueldad.</div></div>
+      <div class="votedots" aria-label="${nv} de ${S.n} votaron">${P().map(i=>`<i class="${S.toneVotes[i]!=null?'on':''}"></i>`).join('')}</div>
+      <div class="sub">Vota <b>cada uno</b> en secreto · ${nv} de ${S.n}. La mesa saca el promedio.</div>`;return;
+  }
+  if(ph==='q'){
+    const nv=P().filter(i=>S.votes[i]!=null).length;
+    el.innerHTML=`<span class="qn">Pregunta ${S.qi+1} de ${S.deck.length}${isG()?' · votás al otro grupo':''}</span>
+      <span class="pill" style="background:${TYPES[q.type].color}">${icon(TYPES[q.type].icon,DARK)}${TYPES[q.type].name}</span>
+      <div class="qtext">${esc(q.text)}</div>
+      <div class="sub">Lee en voz alta <b style="color:${col(S.reader)}">${J(S.reader)}</b></div>
+      <div class="votedots" aria-label="${nv} de ${S.n} votaron">${P().map(i=>`<i class="${S.votes[i]!=null?'on':''}"></i>`).join('')}</div>
+      <div class="sub">${nv} de ${S.n} votaron</div>
+      <div class="hint">¿No querés votar? Tocá <b>vos</b> en tu pad para pasar.</div>`;
+  }else if(ph==='reveal'){
+    if(S.counting)el.innerHTML=`<div class="qtext" style="font-size:calc(var(--R)*.07)">${esc(q.text)}</div><div class="big">Contando votos…</div>`;
+    else if(S.winner==null)el.innerHTML=`<div class="big">Nadie votó</div><div class="sub">Todos pasaron. Vamos a la próxima.</div>`;
+    else{const c=S.tally[S.winner]||0,tot=Object.values(S.history[S.history.length-1].votes).filter(Boolean).length;el.innerHTML=`<div class="sub">${esc(q.text)}</div><div class="huge" style="color:${col(S.winner)}">${J(S.winner)}</div><div class="sub"><b>${c} ${pl(c,'voto','votos')}</b> de ${tot}</div>`}
+  }else if(ph==='tie'){
+    el.innerHTML=`<div class="big">Empate</div><div class="sub">entre ${S.cands.map(c=>`<b style="color:${col(c)}">${J(c)}</b>`).join(' y ')}</div><div class="sub"><b style="color:${col(S.reader)}">${J(S.reader)}</b> desempata desde su pad</div>`;
+  }else if(ph==='confirm'){
+    if(S.confirm==null)el.innerHTML=`<div class="sub">${esc(q.text)}</div><div class="big" style="color:${col(S.winner)}">${J(S.winner)}, ¿es cierto?</div><div class="sub">Respondé en tu pad: <b>sí</b> arriba, <b>no</b> abajo</div>`;
+    else el.innerHTML=`<div class="big" style="color:${S.confirm?'#06D6A0':'#FB5607'}">${S.confirm?'¡Lo leyeron bien!':'No le acertaron'}</div><div class="sub">${S.confirm?`${J(S.winner)} confirmó que es cierto.`:`${J(S.winner)} dice que no tiene nada que ver.`}</div>`;
+  }else if(ph==='defense'){
+    const nr=P().filter(i=>S.ready[i]).length;
+    el.innerHTML=`<div class="sub">Derecho a defensa</div><div class="big" style="color:${col(S.winner)}">${J(S.winner)} se defiende</div><div class="huge" id="sec">${Math.ceil(Math.max(0,S.defEnd-Date.now())/1000)}</div><div class="sub">Toquen su pad para seguir · ${nr} de ${S.n}</div>`;
+  }else if(ph==='prenda'){
+    el.innerHTML=`<span class="eb" style="color:var(--pop)">Prenda</span><div class="prenda"><div class="ttl">${esc(S.prenda.t)}</div><div class="sub">${esc(S.prenda.d)}</div></div><div class="sub">Siempre se puede cumplir con algo sin alcohol. Toquen <b>Hecho</b> para seguir.</div>`;
+  }else if(ph==='wrapped'){
+    const sl=S.slides[S.si];
+    if(sl.kind==='player'){
+      el.innerHTML=`${sl.icon?`<span class="pill" style="background:${sl.color}">${icon(sl.icon,DARK)}${esc(sl.tname)}</span>`:''}
+        <div class="huge" style="color:${col(sl.seat)};font-size:calc(var(--R)*.2)">${J(sl.seat)}</div>
+        <div class="ttl">${esc(sl.title)}</div><div class="sub">${esc(sl.body)}</div>
+        <div class="sub">Para vos: <b>${esc(sl.order)}</b> (${esc(sl.noalc)})</div>`;
+    }else if(sl.kind==='prenda'){
+      el.innerHTML=`<span class="eb" style="color:var(--pop)">Prenda de la noche</span><div class="prenda"><div class="ttl">${esc(sl.title)}</div><div class="sub">${esc(sl.body)}</div></div><div class="sub">Se cumple ahora, en la mesa. Se puede hacer con algo sin alcohol.</div>`;
+    }else if(sl.kind==='final'){
+      el.innerHTML=`<div class="big">¿Otra ronda?</div><div class="sub">Misma mesa, preguntas nuevas, cuando llegue el próximo trago.</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center"><button class="inbtn" style="background:var(--accent);color:var(--dark)" data-a="rematch">Otra ronda</button><button class="inbtn" style="background:var(--panel);color:var(--ink)" data-a="mSetup">Terminar</button></div>`;
+    }else{
+      el.style.display='none';
+      const inner=`<div class="w"><span class="eb">${esc(sl.eyebrow)}</span><div class="ttl">${esc(sl.title)}</div><div class="lines">${sl.lines.map(l=>`<div>${esc(l)}</div>`).join('')}</div></div>`;
+      const h=document.createElement('div');h.className='halves';h.innerHTML=`<div class="half top">${inner}</div><div class="half">${inner}</div>`;rot.appendChild(h);
+    }
+  }
+}
+
+/* ---------- menú y clics ---------- */
+const A={
+  seat(el){const i=+el.dataset.v;setSeat(i,!occ(i))},
+  setT(el){S.total=+el.dataset.v;document.querySelectorAll('.menu .chip[data-a="setT"]').forEach(c=>c.setAttribute('aria-pressed',+c.dataset.v===S.total))},
+  rematch(){startGame()},
+  mReveal(){closeMenu();if(S.phase==='q'){S.phase='reveal';S.counting=true;render();later(reveal,300)}},
+  mSkip(){closeMenu();if(['defense','confirm','prenda'].includes(S.phase)){clearTimers();if(S.phase==='prenda')nextTurn();else afterQuestion()}},
+  mWrap(){closeMenu();if(S.history.length)startWrapped()},
+  mSetup(){closeMenu();toIdle()}
+};
+function toIdle(){clearTimers();S.phase='idle';S.deck=[];S.history=[];S.winner=null;S.tally={};S.start={};S.pick=null;S.rot=0;render()}
+function closeMenu(){const m=$('.menu');if(m)m.open=false}
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-a]');
+  if(el&&!el.disabled&&A[el.dataset.a]){A[el.dataset.a](el);return}
+  if(S.phase==='wrapped'&&e.target.closest('#disc')&&!e.target.closest('button'))nextSlide();
+});
+drawGame();
+</script>
+</body>
+</html>
